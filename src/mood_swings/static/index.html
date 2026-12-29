@@ -1,0 +1,367 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Mood Swings — Demo Trading Journal & Dashboard</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+  <style>
+    :root {
+      --bg: #0f1117;
+      --surface: #181b24;
+      --border: #272b38;
+      --text: #e6e8ef;
+      --muted: #8b92a5;
+      --accent: #3b82f6;
+      --green: #22c55e;
+      --red: #ef4444;
+      --amber: #f59e0b;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding: 24px;
+      line-height: 1.5;
+    }
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 24px;
+      padding-bottom: 16px;
+      border-bottom: 1px solid var(--border);
+    }
+    h1 { font-size: 1.5rem; font-weight: 600; }
+    .badge {
+      background: rgba(59, 130, 246, 0.15);
+      color: var(--accent);
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 0.75rem;
+      font-weight: 600;
+    }
+    .grid-kpi {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+      gap: 16px;
+      margin-bottom: 24px;
+    }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 16px;
+    }
+    .kpi-label { color: var(--muted); font-size: 0.8rem; margin-bottom: 4px; }
+    .kpi-value { font-size: 1.4rem; font-weight: 700; }
+    .charts-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(380px, 1fr));
+      gap: 16px;
+      margin-bottom: 24px;
+    }
+    .section-title {
+      font-size: 1.05rem;
+      font-weight: 600;
+      margin-bottom: 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .tables-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+      gap: 16px;
+      margin-bottom: 24px;
+    }
+    table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+    th, td {
+      text-align: left;
+      padding: 8px 10px;
+      border-bottom: 1px solid var(--border);
+    }
+    th { color: var(--muted); font-weight: 500; }
+    .pos { color: var(--green); }
+    .neg { color: var(--red); }
+    .filters {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+    input, select, button, textarea {
+      background: var(--bg);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 7px 10px;
+      font-size: 0.85rem;
+    }
+    button {
+      background: var(--accent);
+      border-color: var(--accent);
+      cursor: pointer;
+      font-weight: 600;
+    }
+    button.secondary {
+      background: transparent;
+      border-color: var(--border);
+    }
+    .form-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+    .mb-24 { margin-bottom: 24px; }
+    .overflow-x { overflow-x: auto; }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>Mood Swings</h1>
+      <span style="color: var(--muted); font-size: 0.85rem;">MT5 Crypto Trading Agent &amp; Journal</span>
+    </div>
+    <span class="badge">DEMO ACCOUNT</span>
+  </header>
+
+  <section class="grid-kpi" id="kpis">
+    <div class="card"><div class="kpi-label">Equity</div><div class="kpi-value" id="kpi-equity">$10,000.00</div></div>
+    <div class="card"><div class="kpi-label">Closed Trades</div><div class="kpi-value" id="kpi-count">0</div></div>
+    <div class="card"><div class="kpi-label">Win Rate</div><div class="kpi-value" id="kpi-winrate">0%</div></div>
+    <div class="card"><div class="kpi-label">Average R</div><div class="kpi-value" id="kpi-avgr">0.00R</div></div>
+    <div class="card"><div class="kpi-label">Profit Factor</div><div class="kpi-value" id="kpi-pf">0.00</div></div>
+    <div class="card"><div class="kpi-label">Max Drawdown</div><div class="kpi-value neg" id="kpi-dd">0.00%</div></div>
+  </section>
+
+  <section class="charts-grid">
+    <div class="card">
+      <div class="section-title">Equity Curve</div>
+      <canvas id="equityChart" height="140"></canvas>
+    </div>
+    <div class="card">
+      <div class="section-title">Drawdown (%)</div>
+      <canvas id="drawdownChart" height="140"></canvas>
+    </div>
+  </section>
+
+  <section class="tables-grid">
+    <div class="card overflow-x">
+      <div class="section-title">Results by Strategy</div>
+      <table>
+        <thead><tr><th>Strategy</th><th>Trades</th><th>Win %</th><th>Avg R</th><th>PF</th></tr></thead>
+        <tbody id="strategy-body"></tbody>
+      </table>
+    </div>
+    <div class="card overflow-x">
+      <div class="section-title">Results by Regime</div>
+      <table>
+        <thead><tr><th>Regime</th><th>Trades</th><th>Win %</th><th>Avg R</th><th>PF</th></tr></thead>
+        <tbody id="regime-body"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="card mb-24 overflow-x">
+    <div class="section-title">Open Positions</div>
+    <table>
+      <thead>
+        <tr><th>Time</th><th>Symbol</th><th>Dir</th><th>Strategy</th><th>Regime</th><th>Entry</th><th>Stop</th><th>Size</th></tr>
+      </thead>
+      <tbody id="open-body"></tbody>
+    </table>
+  </section>
+
+  <section class="card mb-24">
+    <div class="section-title">Log Manual Demo Trade</div>
+    <form id="trade-form">
+      <div class="form-grid">
+        <input name="time_open" placeholder="Open Time (ISO)" required />
+        <input name="time_close" placeholder="Close Time (optional)" />
+        <input name="symbol" placeholder="Symbol (e.g. BTCUSD)" required />
+        <select name="direction">
+          <option value="BUY">BUY</option>
+          <option value="SELL">SELL</option>
+        </select>
+        <input name="strategy" placeholder="Strategy (e.g. Trend)" />
+        <input name="regime" placeholder="Regime (e.g. Trending)" />
+        <input name="entry_price" type="number" step="any" placeholder="Entry Price" required />
+        <input name="stop_loss" type="number" step="any" placeholder="Stop Loss" required />
+        <input name="exit_price" type="number" step="any" placeholder="Exit Price" />
+        <input name="size" type="number" step="any" placeholder="Lot Size" required />
+        <input name="profit_currency" type="number" step="any" placeholder="Profit ($)" />
+        <input name="entry_reason" placeholder="Entry Reason" />
+        <input name="notes" placeholder="Notes" />
+        <input name="tags" placeholder="Tags (comma-sep)" />
+      </div>
+      <button type="submit">Save Trade</button>
+    </form>
+  </section>
+
+  <section class="card mb-24 overflow-x">
+    <div class="section-title">
+      <span>Trade Journal</span>
+      <div class="filters">
+        <input id="f-symbol" placeholder="Filter Symbol" />
+        <input id="f-strategy" placeholder="Filter Strategy" />
+        <input id="f-regime" placeholder="Filter Regime" />
+        <button class="secondary" onclick="loadTrades()">Apply</button>
+      </div>
+    </div>
+    <table>
+      <thead>
+        <tr>
+          <th>Open</th><th>Symbol</th><th>Dir</th><th>Strategy</th><th>Regime</th>
+          <th>Entry</th><th>Stop</th><th>Exit</th><th>Size</th><th>R</th><th>P&amp;L</th><th>Notes</th>
+        </tr>
+      </thead>
+      <tbody id="journal-body"></tbody>
+    </table>
+  </section>
+
+  <section class="card overflow-x">
+    <div class="section-title">Rejected &amp; Skipped Signals</div>
+    <table>
+      <thead>
+        <tr><th>Time</th><th>Symbol</th><th>TF</th><th>Strategy</th><th>Regime</th><th>Dir</th><th>Status</th><th>Reason</th></tr>
+      </thead>
+      <tbody id="signals-body"></tbody>
+    </table>
+  </section>
+
+  <script>
+    let equityChart, drawdownChart;
+
+    async function loadDashboard() {
+      const res = await fetch('/api/dashboard');
+      const data = await res.json();
+      const o = data.overall;
+
+      document.getElementById('kpi-equity').textContent = `$${o.current_equity.toLocaleString()}`;
+      document.getElementById('kpi-count').textContent = o.trade_count;
+      document.getElementById('kpi-winrate').textContent = `${o.win_rate}%`;
+      document.getElementById('kpi-avgr').textContent = `${o.avg_r}R`;
+      document.getElementById('kpi-pf').textContent = o.profit_factor === null ? '∞' : o.profit_factor;
+      document.getElementById('kpi-dd').textContent = `${o.max_drawdown_pct}%`;
+
+      renderGroupTable('strategy-body', data.by_strategy);
+      renderGroupTable('regime-body', data.by_regime);
+
+      const openBody = document.getElementById('open-body');
+      openBody.innerHTML = data.open_positions.length
+        ? data.open_positions.map(t => `
+            <tr>
+              <td>${t.time_open}</td><td>${t.symbol}</td><td>${t.direction}</td>
+              <td>${t.strategy || '-'}</td><td>${t.regime || '-'}</td>
+              <td>${t.entry_price}</td><td>${t.stop_loss}</td><td>${t.size}</td>
+            </tr>`).join('')
+        : '<tr><td colspan="8" style="color:var(--muted)">No open positions</td></tr>';
+
+      renderCharts(data.equity_curve);
+    }
+
+    function renderGroupTable(elId, groups) {
+      const el = document.getElementById(elId);
+      const entries = Object.entries(groups);
+      el.innerHTML = entries.length
+        ? entries.map(([name, s]) => `
+            <tr>
+              <td>${name}</td><td>${s.trade_count}</td><td>${s.win_rate}%</td>
+              <td>${s.avg_r}R</td><td>${s.profit_factor === null ? '∞' : s.profit_factor}</td>
+            </tr>`).join('')
+        : '<tr><td colspan="5" style="color:var(--muted)">No closed trades yet</td></tr>';
+    }
+
+    function renderCharts(curve) {
+      const labels = curve.map(p => p.time);
+      const equities = curve.map(p => p.equity);
+      const dds = curve.map(p => p.drawdown_pct);
+
+      if (equityChart) equityChart.destroy();
+      if (drawdownChart) drawdownChart.destroy();
+
+      equityChart = new Chart(document.getElementById('equityChart'), {
+        type: 'line',
+        data: { labels, datasets: [{ label: 'Equity ($)', data: equities, borderColor: '#3b82f6', tension: 0.2 }] },
+        options: { plugins: { legend: { display: false } } }
+      });
+
+      drawdownChart = new Chart(document.getElementById('drawdownChart'), {
+        type: 'line',
+        data: { labels, datasets: [{ label: 'Drawdown (%)', data: dds, borderColor: '#ef4444', tension: 0.2 }] },
+        options: { plugins: { legend: { display: false } } }
+      });
+    }
+
+    async function loadTrades() {
+      const params = new URLSearchParams();
+      const sym = document.getElementById('f-symbol').value.trim();
+      const strat = document.getElementById('f-strategy').value.trim();
+      const reg = document.getElementById('f-regime').value.trim();
+      if (sym) params.set('symbol', sym);
+      if (strat) params.set('strategy', strat);
+      if (reg) params.set('regime', reg);
+
+      const res = await fetch('/api/trades?' + params.toString());
+      const trades = await res.json();
+      const body = document.getElementById('journal-body');
+      body.innerHTML = trades.length
+        ? trades.map(t => {
+            const pnl = t.profit_currency != null ? t.profit_currency.toFixed(2) : '-';
+            const cls = t.profit_currency > 0 ? 'pos' : (t.profit_currency < 0 ? 'neg' : '');
+            return `<tr>
+              <td>${t.time_open}</td><td>${t.symbol}</td><td>${t.direction}</td>
+              <td>${t.strategy || '-'}</td><td>${t.regime || '-'}</td>
+              <td>${t.entry_price}</td><td>${t.stop_loss}</td><td>${t.exit_price ?? '-'}</td>
+              <td>${t.size}</td><td>${t.profit_r != null ? t.profit_r + 'R' : '-'}</td>
+              <td class="${cls}">${pnl}</td><td>${t.notes || ''}</td>
+            </tr>`;
+          }).join('')
+        : '<tr><td colspan="12" style="color:var(--muted)">No trades recorded</td></tr>';
+    }
+
+    async function loadSignals() {
+      const res = await fetch('/api/signals');
+      const signals = await res.json();
+      const body = document.getElementById('signals-body');
+      body.innerHTML = signals.length
+        ? signals.map(s => `
+            <tr>
+              <td>${s.timestamp}</td><td>${s.symbol}</td><td>${s.timeframe}</td>
+              <td>${s.strategy}</td><td>${s.regime}</td><td>${s.direction}</td>
+              <td>${s.status}</td><td>${s.reason || ''}</td>
+            </tr>`).join('')
+        : '<tr><td colspan="8" style="color:var(--muted)">No signals logged</td></tr>';
+    }
+
+    document.getElementById('trade-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      const payload = Object.fromEntries(fd.entries());
+      for (const k of ['time_close', 'strategy', 'regime', 'exit_price', 'profit_currency', 'entry_reason', 'notes', 'tags']) {
+        if (payload[k] === '') delete payload[k];
+      }
+      for (const k of ['entry_price', 'stop_loss', 'exit_price', 'size', 'profit_currency']) {
+        if (payload[k] !== undefined) payload[k] = Number(payload[k]);
+      }
+      await fetch('/api/trades', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      e.target.reset();
+      refreshAll();
+    });
+
+    function refreshAll() {
+      loadDashboard();
+      loadTrades();
+      loadSignals();
+    }
+    refreshAll();
+  </script>
+</body>
+</html>
