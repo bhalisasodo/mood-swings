@@ -1,0 +1,28 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "mood-swings"
+version = "0.1.0"
+description = "MT5 crypto trading agent with HMM regime detection and trade journal"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "MetaTrader5>=5.0.45; sys_platform == 'win32'",
+    "pydantic>=2.6.0",
+    "pydantic-settings>=2.2.0",
+    "python-dotenv>=1.0.1",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0.0",
+]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
